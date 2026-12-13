@@ -70,7 +70,27 @@ jobs:
             exit 1
           fi
 
-      # 3. GEM (02:59, 14:59 UTC — handles both on-time 02/14Z and delayed starts)
+
+      # 3. RAP (02:59, 08:59, 14:59, 20:59 UTC)
+      - name: Run RAP & Push
+        continue-on-error: true
+        run: |
+          set -e
+          (cd scripts && micromamba run -n mbg-weather python RAPLatestModelVersion.py)
+          micromamba run -n mbg-weather python scripts/stamp_images.py
+          git add public/PlanViewFiles/
+          if ! git diff --staged --quiet; then
+            git commit -m "Update RAP plan-view PNGs"
+            for i in 1 2 3 4 5; do
+              git rebase --abort 2>/dev/null || true
+              git pull --rebase -X theirs origin main && git push && exit 0
+              echo "Push rejected; retrying ($i/5)..."
+              sleep 3
+            done
+            exit 1
+          fi
+
+      # 4. GEM (02:59, 14:59 UTC — handles both on-time 02/14Z and delayed starts)
       - name: Run GEM & Push
         continue-on-error: true
         run: |
@@ -90,25 +110,6 @@ jobs:
               done
               exit 1
             fi
-          fi
-
-      # 4. RAP (02:59, 08:59, 14:59, 20:59 UTC)
-      - name: Run RAP & Push
-        continue-on-error: true
-        run: |
-          set -e
-          (cd scripts && micromamba run -n mbg-weather python RAPLatestModelVersion.py)
-          micromamba run -n mbg-weather python scripts/stamp_images.py
-          git add public/PlanViewFiles/
-          if ! git diff --staged --quiet; then
-            git commit -m "Update RAP plan-view PNGs"
-            for i in 1 2 3 4 5; do
-              git rebase --abort 2>/dev/null || true
-              git pull --rebase -X theirs origin main && git push && exit 0
-              echo "Push rejected; retrying ($i/5)..."
-              sleep 3
-            done
-            exit 1
           fi
 
       # 5. Combined Global Panels
